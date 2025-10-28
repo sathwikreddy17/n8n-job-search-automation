@@ -1,0 +1,16 @@
+# Google Sheets Template - Result Tab
+# This will be automatically populated by the n8n workflow
+
+Timestamp,Title,Company,Fit Score,Matching Skills,Misalignments,Status,URL,Cover Letter
+2024-01-15T10:30:00Z,Sample Job Title,Sample Company,8,"Python, React, Node.js","None","high_priority","https://linkedin.com/jobs/view/123456789","Dear Hiring Manager,..."
+
+# This sheet will be automatically populated by the workflow with:
+# - Timestamp: When the job was processed
+# - Title: Job title
+# - Company: Company name  
+# - Fit Score: AI-generated score from 1-10
+# - Matching Skills: Skills that match your resume
+# - Misalignments: Areas where you don't match
+# - Status: high_priority (7+), medium_priority (5-6), low_priority (<5)
+# - URL: Link to the job posting
+# - Cover Letter: AI-generated personalized cover letter draft

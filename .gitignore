@@ -1,0 +1,49 @@
+# Environment Variables
+.env
+.env.local
+.env.*.local
+
+# n8n
+.n8n/
+n8n-job-search-automation/
+
+# Credentials
+credentials.json
+token.json
+oauth2.keys.json
+
+# API Keys
+*.key
+*.pem
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+
+# OS Files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Node
+node_modules/
+package-lock.json
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Backup files
+*.bak
+*~
+
+# Data files (if you store test data locally)
+test-data/
+sample-data/

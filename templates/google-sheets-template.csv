@@ -1,0 +1,23 @@
+# Google Sheets Template - Filter Tab
+# Copy this data to create your Filter sheet
+
+Keywords,Location,Experience Level,Remote Option,Job Type,Easy Apply,Sheet ID,Resume File ID
+"Python Developer OR Software Engineer OR Backend Developer","San Francisco OR Remote OR New York","2 OR 3 OR 4 OR 5","2 OR 3","F OR C OR P","true OR false","YOUR_GOOGLE_SHEET_ID_HERE","YOUR_RESUME_FILE_ID_HERE"
+
+# Instructions:
+# 1. Create a new Google Sheet
+# 2. Name the first tab "Filter" 
+# 3. Copy the header row and sample data above
+# 4. Replace YOUR_GOOGLE_SHEET_ID_HERE with your actual Google Sheet ID
+# 5. Replace YOUR_RESUME_FILE_ID_HERE with your resume file ID from Google Drive
+# 6. Customize the search criteria as needed
+
+# Field Explanations:
+# - Keywords: Job titles or skills to search for (use OR for multiple options)
+# - Location: Cities or regions (use OR for multiple locations)
+# - Experience Level: 1=Entry, 2=Associate, 3=Mid, 4=Senior, 5=Lead/Principal
+# - Remote Option: 1=On-site, 2=Remote, 3=Hybrid
+# - Job Type: F=Full-time, C=Contract, P=Part-time
+# - Easy Apply: true=Easy Apply jobs only, false=All jobs
+# - Sheet ID: Your Google Sheet ID (from the URL)
+# - Resume File ID: Your resume file ID from Google Drive

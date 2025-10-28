@@ -1,0 +1,513 @@
+{
+  "name": "Job Search Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 * * * *"
+            }
+          ]
+        }
+      },
+      "id": "d68a9670-aa28-4206-b8d3-1a0c1712ad33",
+      "name": "Daily Job Search",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -416,
+        -432
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "=1aDVI2OcvZVz4gYSzKLRvvXhSix1ojojmAM4oUZEAbhU"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Filter"
+        },
+        "options": {}
+      },
+      "id": "65dc098d-a25f-4992-bdef-600389eaa316",
+      "name": "Read Job Filters",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.1,
+      "position": [
+        -208,
+        -432
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cEnChVFAxZnhysrv",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "id": "1a62107b-38ee-4043-a02f-c5192eef0634",
+      "name": "Extract Resume Text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        192,
+        -432
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.linkedin.com/jobs/search/?keywords={{ encodeURIComponent($json.keywords) }}&location={{ encodeURIComponent($json.location) }}&f_TPR=r86400&f_E={{ $json.experience_level }}&f_WT={{ $json.remote_option }}&f_JT={{ $json.job_type }}&f_LF={{ $json.easy_apply }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "ad618824-564e-4d87-a714-1b917e670a27",
+      "name": "Scrape LinkedIn Jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -368,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract job listings from LinkedIn page\nconst html = $input.first().json.data;\nconst jobs = [];\n\n// Try multiple patterns to find job IDs\nconst patterns = [\n  /data-job-id=\"([^\"]+)\"/g,\n  /data-entity-urn=\"urn:li:jobPosting:(\\d+)\"/g,\n  /jobs\\/view\\/(\\d+)/g,\n  /\"jobPosting\":\"(\\d+)\"/g\n];\n\nconst foundIds = new Set();\n\nfor (const pattern of patterns) {\n  let match;\n  while ((match = pattern.exec(html)) !== null) {\n    const jobId = match[1];\n    if (jobId && !foundIds.has(jobId)) {\n      foundIds.add(jobId);\n      jobs.push({\n        jobId: jobId,\n        source: 'linkedin',\n        url: `https://www.linkedin.com/jobs/view/${jobId}`\n      });\n    }\n  }\n}\n\n// If no jobs found, create a sample job for testing\nif (jobs.length === 0) {\n  console.log('No jobs found in HTML, creating sample for testing');\n  jobs.push({\n    jobId: 'sample-001',\n    source: 'linkedin',\n    url: 'https://www.linkedin.com/jobs/search/',\n    note: 'Sample job - no jobs found in scrape'\n  });\n}\n\nreturn jobs.slice(0, 10).map(job => ({ json: job }));"
+      },
+      "id": "f9c32615-cb2a-4ec1-b8d9-d290efbd4846",
+      "name": "Parse Job Listings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -160,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "832292aa-5567-4d1a-bac1-8fb2d5273fcb",
+      "name": "Scrape Job Details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        64,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract job details from individual job page\nconst html = $input.first().json.data;\n\n// Extract job title, company, description, etc.\n// This is simplified - you'd need proper HTML parsing\nconst titleMatch = html.match(/<title>([^<]+)/i);\nconst companyMatch = html.match(/company-name[^>]*>([^<]+)/i);\nconst descriptionMatch = html.match(/job-description[^>]*>([\\s\\S]*?)<\\/div>/i);\n\nreturn {\n  json: {\n    title: titleMatch ? titleMatch[1].trim() : 'Unknown Title',\n    company: companyMatch ? companyMatch[1].trim() : 'Unknown Company',\n    description: descriptionMatch ? descriptionMatch[1].trim() : 'No description',\n    url: $input.first().json.url,\n    jobId: $input.first().json.jobId\n  }\n};"
+      },
+      "id": "0f2bddf1-f5ba-4e79-b35d-9e02008eb893",
+      "name": "Extract Job Details",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse AI response and add to job data\nconst input = $input.first().json;\n\n// Handle both simplified and non-simplified output structures\nlet aiText;\nif (input.content && input.content.parts) {\n  // Simplified output (when \"Simplify Output\" is enabled)\n  aiText = input.content.parts[0].text;\n} else if (input.candidates && input.candidates[0]) {\n  // Non-simplified output\n  aiText = input.candidates[0].content.parts[0].text;\n} else {\n  aiText = null;\n}\n\nlet analysis;\n\ntry {\n  if (!aiText) {\n    throw new Error('No AI response found');\n  }\n  \n  // Try to extract JSON from the text\n  // Look for JSON between curly braces\n  const jsonMatch = aiText.match(/\\{[\\s\\S]*\\}/);\n  \n  if (jsonMatch) {\n    const jsonString = jsonMatch[0];\n    analysis = JSON.parse(jsonString);\n  } else {\n    // If no JSON found, try parsing the whole text\n    analysis = JSON.parse(aiText);\n  }\n  \n  // Validate that we have the expected fields\n  if (typeof analysis.fit_score === 'undefined') {\n    throw new Error('Missing fit_score in AI response');\n  }\n  \n} catch (e) {\n  // Fallback if JSON parsing fails\n  console.error('Failed to parse AI response:', e.message);\n  console.error('AI Text:', aiText ? aiText.substring(0, 200) : 'null');\n  \n  analysis = {\n    fit_score: 5,\n    matching_skills: [],\n    misalignments: ['Unable to parse AI response: ' + e.message],\n    cover_letter: 'Unable to generate cover letter'\n  };\n}\n\n// Get the previous job data\nconst jobData = $('Extract Job Details').first().json;\n\nreturn {\n  json: {\n    ...jobData,\n    ...analysis,\n    timestamp: new Date().toISOString(),\n    status: analysis.fit_score >= 7 ? 'high_priority' : analysis.fit_score >= 5 ? 'medium_priority' : 'low_priority'\n  }\n};"
+      },
+      "id": "035c5ecb-9eb9-4a2b-af87-05cfc6db36fd",
+      "name": "Process AI Analysis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "high-priority",
+              "leftValue": "={{ $json.fit_score }}",
+              "rightValue": 7,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "44a8cbb6-16f2-4d38-ab65-7f3970da37ab",
+      "name": "Filter High Priority Jobs",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1168,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1aDVI2OcvZVz4gYSzKLRvvXhSix1ojojmAM4oUZEAbhU",
+          "mode": "list",
+          "cachedResultName": "Job Search Automation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1aDVI2OcvZVz4gYSzKLRvvXhSix1ojojmAM4oUZEAbhU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1825778666,
+          "mode": "list",
+          "cachedResultName": "Result",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1aDVI2OcvZVz4gYSzKLRvvXhSix1ojojmAM4oUZEAbhU/edit#gid=1825778666"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "url"
+          ],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "fit_score",
+              "displayName": "fit_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "matching_skills",
+              "displayName": "matching_skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "misalignments",
+              "displayName": "misalignments",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "cover_letter",
+              "displayName": "cover_letter",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "description",
+              "displayName": "description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "useAppend": true
+        }
+      },
+      "id": "02b31479-fa3e-4bec-9597-44ae9d94122b",
+      "name": "Save to Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.1,
+      "position": [
+        1456,
+        -176
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cEnChVFAxZnhysrv",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "1PDCGuKxW9hZrv8Jr8jcrD2SpEn5wYaiG",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -16,
+        -432
+      ],
+      "id": "298c8874-27ff-4e60-bf21-e3776d224fd6",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "ZdgpKx7mR8Ijg5Hl",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a job matching AI assistant. Analyze this job posting against the candidate's resume and provide a comprehensive evaluation.\n\nJob Title: {{ $json.title }}\nCompany: {{ $json.company }}\nJob Description: {{ $json.description }}\nURL: {{ $json.url }}\n\nResume Content:\n{{ $('Extract Resume Text').first().json.text }}\n\nAnalyze the job posting against the resume and provide:\n1. A fit score from 1-10 (10 being perfect match)\n2. Key matching skills/experience (list 3-5 items)\n3. Areas of misalignment or gaps (list 2-3 items)\n4. A brief personalized cover letter draft (2-3 sentences)\n\nIMPORTANT: Respond ONLY with valid JSON. No markdown, no code blocks, no extra text before or after. Use this exact structure:\n\n{\n  \"fit_score\": 7,\n  \"matching_skills\": [\"skill1\", \"skill2\", \"skill3\"],\n  \"misalignments\": [\"gap1\", \"gap2\"],\n  \"cover_letter\": \"Your brief cover letter text here in 2-3 sentences.\"\n}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        528,
+        -160
+      ],
+      "id": "588c131d-36d6-45cc-8ac2-3aa3749bb12e",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "9tfFSz7MOJiF6ze6",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Daily Job Search": {
+      "main": [
+        [
+          {
+            "node": "Read Job Filters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Job Filters": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape LinkedIn Jobs": {
+      "main": [
+        [
+          {
+            "node": "Parse Job Listings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Job Listings": {
+      "main": [
+        [
+          {
+            "node": "Scrape Job Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape Job Details": {
+      "main": [
+        [
+          {
+            "node": "Extract Job Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process AI Analysis": {
+      "main": [
+        [
+          {
+            "node": "Filter High Priority Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter High Priority Jobs": {
+      "main": [
+        [
+          {
+            "node": "Save to Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract Resume Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Resume Text": {
+      "main": [
+        [
+          {
+            "node": "Scrape LinkedIn Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Job Details": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Process AI Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "40b098d4-adf3-410f-8f6d-aeb4896db291",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "78af86d088568fb2aed888988f39b232cdd5de3e23a8a3c4de62c7e19dff2265"
+  },
+  "id": "UJSJwkpQN0vSUFz9",
+  "tags": []
+}
